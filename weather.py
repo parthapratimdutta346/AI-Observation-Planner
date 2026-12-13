@@ -1,17 +1,16 @@
-import os
 import requests
 import streamlit as st
 
 from geopy.geocoders import Nominatim
-from dotenv import load_dotenv
 from datetime import datetime, timezone, timedelta
+from components.secrets_utils import get_secret
 
-load_dotenv()
 
-API_KEY = os.getenv("OPENWEATHER_API_KEY")
-
-if not API_KEY:
-    raise Exception("OPENWEATHER_API_KEY is not configured.")
+def _get_openweather_key() -> str:
+    api_key = get_secret("OPENWEATHER_API_KEY")
+    if not api_key:
+        raise Exception("OPENWEATHER_API_KEY is not configured. Add it to .env or Streamlit App Secrets.")
+    return api_key
 
 
 # ---------------------------------------------------------
@@ -52,7 +51,7 @@ def get_weather(lat, lon):
     params = {
         "lat": lat,
         "lon": lon,
-        "appid": API_KEY,
+        "appid": _get_openweather_key(),
         "units": "metric"
     }
 
@@ -124,7 +123,7 @@ def get_forecast_weather(lat, lon, target_datetime):
     params = {
         "lat": lat,
         "lon": lon,
-        "appid": API_KEY,
+        "appid": _get_openweather_key(),
         "units": "metric"
     }
 

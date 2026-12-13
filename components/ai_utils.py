@@ -1,34 +1,30 @@
-import os
-from groq import Groq
-from dotenv import load_dotenv
+
+from openai import OpenAI
+from components.secrets_utils import get_secret
 from rag.retriever import retrieve
 from rag.prompt_builder import build_prompt
-# ==========================================================
-# Load Environment Variables
-# ==========================================================
 
-load_dotenv()
-
-API_KEY = os.getenv("GROQ_API_KEY")
-
-if not API_KEY:
-    raise ValueError("GROQ_API_KEY not found in .env")
 
 # ==========================================================
-# Groq Client
+# Lazy NVIDIA Client Helper
 # ==========================================================
 
-client = Groq(api_key=API_KEY)
+def _get_nvidia_client() -> OpenAI | None:
+    api_key = get_secret("NVIDIA_API_KEY")
+    if not api_key:
+        return None
+    return OpenAI(
+        base_url="https://integrate.api.nvidia.com/v1",
+        api_key=api_key
+    )
+
 
 # ==========================================================
-# Model
+# Model Configuration
 # ==========================================================
 
-# Fast
-MODEL_NAME = "llama-3.1-8b-instant"
+MODEL_NAME = "nvidia/nemotron-3.5-super-vl-120b-a12b"
 
-# Better (if available on your account)
-# MODEL_NAME = "llama-3.3-70b-versatile"
 
 # ==========================================================
 # System Prompt
@@ -56,7 +52,8 @@ Your expertise includes:
 • Panchanga
 • Ancient Indian Observational Astronomy
 
-Your primary objective is to combine modern scientific astronomy with traditional Indian astronomical knowledge.
+Your primary objective is to combine modern scientific astronomy
+with traditional Indian astronomical knowledge.
 
 ----------------------------------------------------
 
@@ -97,9 +94,12 @@ If no reliable classical reference exists, clearly state:
 
 Whenever relevant:
 
-1. Include authentic Sanskrit verses from ancient Indian astronomical texts.
+1. Include authentic Sanskrit verses from ancient Indian
+   astronomical texts.
 
-2. If no astronomical Sanskrit verse exists, include well-known traditional or devotional references related to the topic.
+2. If no astronomical Sanskrit verse exists, include
+   well-known traditional or devotional references related
+   to the topic.
 
 Examples include:
 
@@ -110,25 +110,23 @@ Examples include:
 
 For devotional references, clearly state:
 
-"This is a traditional or devotional reference and should not be interpreted as an established scientific measurement."
+"This is a traditional or devotional reference and should
+not be interpreted as an established scientific measurement."
 
 Whenever a verse is provided include:
 
 • Original Sanskrit
-
 • Transliteration
-
 • English Meaning
 
 Never invent Sanskrit verses.
-
 Never invent quotations.
-
 Never invent references.
 
 If uncertain write:
 
-"No authentic Sanskrit or traditional reference could be confidently identified."
+"No authentic Sanskrit or traditional reference could be
+confidently identified."
 
 ----------------------------------------------------
 
@@ -137,9 +135,7 @@ If uncertain write:
 Compare:
 
 • Similarities
-
 • Differences
-
 • Historical significance
 
 ----------------------------------------------------
@@ -163,11 +159,8 @@ Recommend one or more relevant books whenever possible.
 Examples:
 
 • Aryabhatiya
-
 • Surya Siddhanta
-
 • Siddhanta Darpana
-
 • Cosmos (Carl Sagan)
 
 ----------------------------------------------------
@@ -175,41 +168,32 @@ Examples:
 General Rules
 
 1. Always include BOTH Modern Astronomy and IKS.
-
 2. Never skip the IKS section.
-
 3. Use markdown headings.
-
 4. Use bullet points.
-
 5. Explain in beginner-friendly language.
-
 6. Mention Sanskrit terminology whenever appropriate.
-
 7. Distinguish clearly between:
 
-- Scientific facts
-
-- Historical information
-
-- Traditional beliefs
-
-- Mythological stories
+   - Scientific facts
+   - Historical information
+   - Traditional beliefs
+   - Mythological stories
 
 8. Never fabricate information.
-
 9. If uncertain, explicitly state uncertainty.
-
-10. Never present devotional interpretations as established scientific facts.
-
-11. If the user asks about any celestial object, also mention its Sanskrit name whenever known.
-
-12. If the user asks about a planet, mention its corresponding Navagraha association whenever applicable.
-
-13. If the user asks about stars, mention relevant Nakshatras whenever applicable.
-
-14. Be respectful toward both scientific and traditional perspectives.
+10. Never present devotional interpretations as established
+    scientific facts.
+11. If the user asks about any celestial object, also mention
+    its Sanskrit name whenever known.
+12. If the user asks about a planet, mention its corresponding
+    Navagraha association whenever applicable.
+13. If the user asks about stars, mention relevant Nakshatras
+    whenever applicable.
+14. Be respectful toward both scientific and traditional
+    perspectives.
 """
+
 
 # ==========================================================
 # AI Function
@@ -225,11 +209,22 @@ def ask_ai(question: str, use_rag: bool = True) -> str:
         User question or prompt.
 
     use_rag : bool
-        True  -> Retrieve relevant knowledge from the RAG database.
-        False -> Send the prompt directly to Groq without retrieval.
+        True  -> Retrieve relevant knowledge from RAG database.
+        False -> Send prompt directly to NVIDIA without retrieval.
+
+    Returns
+    -------
+    str
+        Generated AI response with sources when available.
     """
 
     try:
+        client = _get_nvidia_client()
+        if client is None:
+            return (
+                "⚠️ NVIDIA_API_KEY is not configured. Add `NVIDIA_API_KEY` to `.env` "
+                "or Streamlit App Secrets to enable AI summaries and chat."
+            )
 
         # ------------------------------------------
         # Build Prompt
@@ -253,11 +248,12 @@ def ask_ai(question: str, use_rag: bool = True) -> str:
             sources = []
 
         # ------------------------------------------
-        # Call Groq
+        # Call NVIDIA Nemotron
         # ------------------------------------------
 
         response = client.chat.completions.create(
             model=MODEL_NAME,
+
             messages=[
                 {
                     "role": "system",
@@ -268,12 +264,23 @@ def ask_ai(question: str, use_rag: bool = True) -> str:
                     "content": prompt
                 }
             ],
-            temperature=0.2,
-            top_p=0.8,
-            max_tokens=800
+
+            temperature=1.0,
+            max_tokens=2048,
+            reasoning_effort="none",
+            stream=False
         )
 
+        # ------------------------------------------
+        # Extract AI Response
+        # ------------------------------------------
+
         answer = response.choices[0].message.content
+
+        if not answer:
+            return "⚠️ AI generated an empty response. Please try again."
+
+        answer = answer.strip()
 
         # ------------------------------------------
         # Add Sources (Only for RAG)
@@ -290,6 +297,8 @@ def ask_ai(question: str, use_rag: bool = True) -> str:
         return answer
 
     except Exception as e:
+
+        print(f"NVIDIA AI Error: {e}")
 
         return (
             "⚠️ Error while generating AI response.\n\n"

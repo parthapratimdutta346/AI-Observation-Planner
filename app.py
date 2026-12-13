@@ -126,7 +126,7 @@ if page == "Observation Planner":
 
     if st.button(
             "Predict Observation",
-            use_container_width=True,
+            width="stretch",
             type="primary"
     ):
         with st.spinner("Analyzing astronomical conditions..."):
@@ -629,7 +629,7 @@ if page == "Observation Planner":
                         if pd.notna(row["Thumbnail_URL"]):
                             st.image(
                                 row["Thumbnail_URL"],
-                                use_container_width=True
+                                width="stretch"
                             )
 
                     # ------------------------------------------
@@ -738,7 +738,7 @@ if page == "Observation Planner":
         if st.button(
                 "Ask AI",
                 key="ask_ai_button",
-                use_container_width=True
+                width="stretch"
         ):
 
             if not question.strip():
@@ -983,7 +983,7 @@ elif page == "Sky Objects":
 
                     st.image(
                         row["Thumbnail_URL"],
-                        use_container_width=True
+                        width="stretch"
                     )
 
                 else:
@@ -1171,7 +1171,7 @@ Supported Images:
     if uploaded_image:
 
         # Display uploaded image
-        st.image(uploaded_image, use_container_width=True)
+        st.image(uploaded_image, width="stretch")
 
         # -----------------------------
         # Gemini Vision Analysis

@@ -1,16 +1,21 @@
-import os
 import json
 from PIL import Image
-from dotenv import load_dotenv
 from google import genai
-
-load_dotenv()
-
-client = genai.Client(api_key=os.getenv("GEMINI_API_KEY"))
+from components.secrets_utils import get_secret
 
 
 def identify_image(uploaded_file):
+    api_key = get_secret("GEMINI_API_KEY")
+    if not api_key:
+        return {
+            "astronomy_related": False,
+            "primary_object": "",
+            "secondary_objects": [],
+            "description": "GEMINI_API_KEY is not configured. Add it to .env or Streamlit App Secrets.",
+            "confidence": "Unavailable"
+        }
 
+    client = genai.Client(api_key=api_key)
     image = Image.open(uploaded_file)
 
     prompt = """
