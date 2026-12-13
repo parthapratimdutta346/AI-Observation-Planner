@@ -14,4 +14,5 @@ joblib>=1.4.0
 requests>=2.31.0
 geopy>=2.4.0
 scikit-learn~=1.7.2
+catboost>=1.2.10
 PyMuPDF>=1.24.0
