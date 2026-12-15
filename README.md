@@ -1,5 +1,7 @@
 # AI Observation Planner
 
+**Live App:** https://ai-observation-planner-fvbn6gdqzvkq5kjaleoqrw.streamlit.app/
+
 An AI-powered astronomy observation planner and Indian Knowledge System (IKS) assistant built with **Streamlit**, **Skyfield**, **scikit-learn**, **FAISS RAG**, **OpenWeather**, **NVIDIA Nemotron**, and **Google Gemini Vision**.
 
 ## Features
