@@ -149,15 +149,52 @@ geolocator = Nominatim(
 @st.cache_data(ttl=3600)
 def get_coordinates(location):
     """
-    Convert a location name to latitude and longitude.
+    Convert a location name to latitude and longitude using Open-Meteo,
+    OpenWeatherMap Geo API (if configured), and Nominatim as fallbacks.
     """
+    query = str(location or "").strip()
+    if not query:
+        raise ValueError("Please enter a valid location name.")
 
-    place = geolocator.geocode(location)
+    # 1. Open-Meteo Geocoding (cloud-friendly, no API key or strict IP blocks)
+    try:
+        resp = requests.get(
+            "https://geocoding-api.open-meteo.com/v1/search",
+            params={"name": query, "count": 1, "language": "en", "format": "json"},
+            timeout=8,
+        )
+        if resp.ok:
+            results = resp.json().get("results") or []
+            if results:
+                return float(results[0]["latitude"]), float(results[0]["longitude"])
+    except Exception:
+        pass
 
-    if place is None:
-        raise Exception(f"Location not found: {location}")
+    # 2. OpenWeatherMap Geocoding API (if key configured)
+    ow_key = _get_openweather_key()
+    if ow_key:
+        try:
+            resp = requests.get(
+                "https://api.openweathermap.org/geo/1.0/direct",
+                params={"q": query, "limit": 1, "appid": ow_key},
+                timeout=8,
+            )
+            if resp.ok:
+                results = resp.json() or []
+                if results:
+                    return float(results[0]["lat"]), float(results[0]["lon"])
+        except Exception:
+            pass
 
-    return place.latitude, place.longitude
+    # 3. Nominatim fallback (may rate-limit shared cloud IPs with 429/629)
+    try:
+        place = geolocator.geocode(query, timeout=8)
+        if place is not None:
+            return place.latitude, place.longitude
+    except Exception:
+        pass
+
+    raise ValueError(f"Location not found: {query}. Try entering a city name like 'Bhubaneswar' or 'New Delhi'.")
 
 
 # ---------------------------------------------------------

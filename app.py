@@ -131,12 +131,15 @@ if page == "Observation Planner":
     ):
         with st.spinner("Analyzing astronomical conditions..."):
             st.session_state.pop("ai_summary", None)
-
-            st.session_state["result"] = prediction.predict_observation(
-                location=location,
-                date=date,
-                time=time
-            )
+            try:
+                st.session_state["result"] = prediction.predict_observation(
+                    location=location,
+                    date=date,
+                    time=time
+                )
+            except Exception as exc:
+                st.session_state.pop("result", None)
+                st.error(f"Could not complete observation prediction: {exc}")
 
     # ==========================================
     # Display Results
